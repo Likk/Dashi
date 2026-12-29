@@ -22,10 +22,23 @@ jobs:
           perl-version: ${{ matrix.perl }}
 
       - uses: actions/checkout@v4
-      - name: Install cpm and dependencies
+      - name: Install caravan
         run : |
-          curl -fsSL --compressed https://git.io/cpm > cpm && chmod +x cpm
-          ./cpm install -g --cpanfile cpanfile
+          curl -fsSL https://caravan.cpanmin.us/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache caravan builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.caravan
+          key: caravan-${{ runner.os }}-perl${{ matrix.perl }}-${{ hashFiles('cpanfile') }}
+          restore-keys: |
+            caravan-${{ runner.os }}-perl${{ matrix.perl }}-
+
+      - name: Install dependencies
+        run : |
+          caravan --version
+          caravan install --local --with-test
 
       - name: Run tests
         run : |
