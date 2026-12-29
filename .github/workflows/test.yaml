@@ -28,7 +28,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Cache caravan builds
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.caravan
           key: caravan-${{ runner.os }}-perl${{ matrix.perl }}-${{ hashFiles('cpanfile') }}
