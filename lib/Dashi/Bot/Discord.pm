@@ -10,6 +10,7 @@ use Dashi::Bot;
 use Dashi::Bot::Discord::Ready;
 use Dashi::Bot::Discord::MessageCreate;
 use Dashi::Bot::Discord::MessageUpdate;
+use Dashi::Bot::Discord::PresenceUpdate;
 use Dashi::Logger;
 
 use Types::Standard -types;
@@ -28,6 +29,15 @@ use Types::Standard -types;
       token => $token,
   });
   $bot->run;
+
+  # detect start/stop of games that members are playing.
+  # requires "Presence Intent" on the discord developer portal.
+  my $bot = Dashi::Bot::Discord->new({
+      token            => $token,
+      track_activities => 1,
+      on_game_start    => sub ($client, $guild_id, $user_id, $activity) { ... },
+      on_game_stop     => sub ($client, $guild_id, $user_id, $activity) { ... },
+  });
 
 =cut
 
@@ -58,10 +68,16 @@ method new($class: %args) :Return(InstanceOf['Dashi::Bot::Discord']) {
 
 method run() {
     my $api_version = $self->{api_version} || 10;
+    my $intents = $self->{intents};
+    if ($self->{track_activities}) {
+        # GUILD_PRESENCES is a privileged intent, enable only when requested.
+        $intents ||= (1 << 0) | (1 << 9) | (1 << 15); # GUILD | GUILD_MESSAGES | MESSAGE_CONTENT
+        $intents |= (1 << 8);                         # GUILD_PRESENCES
+    }
     my $bot = AnyEvent::Discord->new({
         token       => $self->{token},
         api_version => $api_version,
-        intents     => $self->{intents},
+        intents     => $intents,
         base_url    => sprintf("https://discord.com/api/v%s", $api_version),
     });
 
@@ -73,6 +89,13 @@ method run() {
     $bot->on('ready'          => \&Dashi::Bot::Discord::Ready::ready );
     $bot->on('message_create' => \&Dashi::Bot::Discord::MessageCreate::message_create );
     $bot->on('message_update' => \&Dashi::Bot::Discord::MessageUpdate::message_update );
+
+    if ($self->{track_activities}) {
+        $bot->{on_game_start} = $self->{on_game_start};
+        $bot->{on_game_stop}  = $self->{on_game_stop};
+        $bot->on('guild_create'    => \&Dashi::Bot::Discord::PresenceUpdate::guild_create );
+        $bot->on('presence_update' => \&Dashi::Bot::Discord::PresenceUpdate::presence_update );
+    }
 
     $bot->connect();
     AnyEvent->condvar->recv;

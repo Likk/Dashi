@@ -82,6 +82,9 @@ method start() {
         di          => $self->{di},
         playlist    => $self->{playlist},
         activities  => $self->{activities},
+        track_activities => $self->{track_activities},
+        on_game_start    => $self->{on_game_start},
+        on_game_stop     => $self->{on_game_stop},
     );
     $bot->run();
 }

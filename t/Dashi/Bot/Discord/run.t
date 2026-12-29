@@ -37,6 +37,8 @@ describe 'about Dashi::Bot::Discord#run' => sub {
             my $bot       = $hash->{bot};
             my $events    = $bot->_events;
 
+            ok !exists $events->{presence_update}, 'presence_update is opt-in';
+
             is $hash->{called}->{connect}, 1, 'called AnyEvent::WebSocket::Client#connect';
             is $hash->{called}->{recv},    1, 'called AnyEvent#condvar';
 
@@ -47,6 +49,22 @@ describe 'about Dashi::Bot::Discord#run' => sub {
             is $message_create->fullname, 'Dashi::Bot::Discord::MessageCreate::message_create';
             is $message_update->fullname, 'Dashi::Bot::Discord::MessageUpdate::message_update';
             is $ready->fullname,          'Dashi::Bot::Discord::Ready::ready';
+        };
+    };
+
+    describe 'when call run method with track_activities' => sub {
+        before_all create_bot_instance => sub {
+            my $discord_bot = Dashi::Bot::Discord->new(token => 'your token', track_activities => 1);
+            $hash->{tracking_bot} = $discord_bot->run();
+        };
+        it 'enables GUILD_PRESENCES intent and registers presence handlers' => sub {
+            my $bot    = $hash->{tracking_bot};
+            my $events = $bot->_events;
+
+            ok $bot->intents & (1 << 8), 'GUILD_PRESENCES';
+            ok $bot->intents & (1 << 0), 'GUILD is kept';
+            is(Sub::Meta->new(sub => $events->{presence_update}->[0])->fullname, 'Dashi::Bot::Discord::PresenceUpdate::presence_update');
+            is(Sub::Meta->new(sub => $events->{guild_create}->[0])->fullname,    'Dashi::Bot::Discord::PresenceUpdate::guild_create');
         };
     };
 };
